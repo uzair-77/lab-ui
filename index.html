@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MS Application Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,'Times New Roman',serif;background:#0f1724;color:#e8e6e0;font-size:15px;min-height:100vh}
+
+/* LOCK */
+#lock-screen{position:fixed;inset:0;background:#0a0f1a;z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#lock-box{background:#111827;border:1px solid #1e2d45;border-radius:16px;padding:2.75rem 2.5rem;width:min(380px,92vw);text-align:center}
+#lock-mark{width:52px;height:52px;background:linear-gradient(135deg,#c8a96e,#a07840);border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 1.375rem;font-size:16px;font-weight:700;color:#fff;font-family:Georgia,serif;letter-spacing:.05em}
+#lock-title{font-size:20px;font-weight:400;color:#e8e6e0;margin-bottom:6px;font-family:Georgia,serif;letter-spacing:.02em}
+#lock-sub{font-size:13px;color:#4a5568;margin-bottom:1.75rem;font-family:Georgia,serif}
+#lock-input{width:100%;background:#0d1520;border:1px solid #1e2d45;border-radius:8px;padding:11px 14px;font-size:14px;color:#e8e6e0;outline:none;text-align:center;letter-spacing:.12em;margin-bottom:.875rem;font-family:Georgia,serif}
+#lock-input:focus{border-color:#c8a96e}
+#lock-btn{width:100%;background:linear-gradient(135deg,#c8a96e,#a07840);color:#fff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;font-family:Georgia,serif;letter-spacing:.04em}
+#lock-btn:hover{opacity:.9}
+#lock-err{font-size:12px;color:#e53935;margin-top:.75rem;height:16px;font-family:Georgia,serif}
+
+a{color:inherit;text-decoration:none}
+.app{display:flex;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{width:220px;min-width:220px;background:#0d1520;border-right:1px solid #1a2535;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.sidebar-brand{padding:1.625rem 1.375rem 1.25rem;border-bottom:1px solid #1a2535}
+.brand-mark{width:36px;height:36px;background:linear-gradient(135deg,#c8a96e,#a07840);border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:.875rem;font-size:13px;font-weight:700;color:#fff;font-family:Georgia,serif;letter-spacing:.04em}
+.brand-title{font-size:15px;font-weight:400;color:#e8e6e0;letter-spacing:.03em;font-family:Georgia,serif}
+.brand-sub{font-size:11px;color:#3d4f63;margin-top:3px;font-family:Georgia,serif}
+.sidebar-section{font-size:9px;font-weight:700;color:#2d3f52;text-transform:uppercase;letter-spacing:.14em;padding:.875rem 1.375rem .3rem;font-family:Georgia,serif}
+.nav-item{padding:.525rem 1.375rem;cursor:pointer;font-size:13px;color:#4a6080;display:flex;align-items:center;gap:9px;border:none;background:none;width:100%;text-align:left;border-left:2px solid transparent;transition:all .15s;font-family:Georgia,serif}
+.nav-item:hover{color:#c8a96e;background:#111d2e}
+.nav-item.active{color:#c8a96e;background:#111d2e;border-left-color:#c8a96e}
+.nav-icon{font-size:14px;width:16px;text-align:center;opacity:.6}
+.nav-item.active .nav-icon{opacity:1}
+.sidebar-footer{margin-top:auto;padding:1rem 1.375rem;border-top:1px solid #1a2535}
+.sync-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#2d3f52;flex-shrink:0}
+.sync-dot.ok{background:#4caf6e}
+.sync-dot.syncing{background:#c8a96e;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.sync-text{font-size:11px;color:#2d3f52;font-family:Georgia,serif}
+.sb-btn{cursor:pointer;font-size:11px;padding:6px 10px;border-radius:6px;border:1px solid #1a2535;background:#111d2e;color:#4a6080;width:100%;margin-bottom:5px;text-align:left;font-family:Georgia,serif}
+.sb-btn:hover{background:#162030;color:#c8a96e;border-color:#c8a96e44}
+
+/* MAIN */
+.main{flex:1;padding:2.25rem 2.5rem;overflow-x:hidden;background:#0f1724;min-height:100vh}
+.page{display:none}
+.page.active{display:block}
+
+/* PAGE HEADER */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2rem;gap:1rem;flex-wrap:wrap;padding-bottom:1.25rem;border-bottom:1px solid #1a2535}
+.page-title{font-size:26px;font-weight:400;letter-spacing:.01em;color:#e8e6e0;font-family:Georgia,serif}
+.page-sub{font-size:13px;color:#3d4f63;margin-top:4px;font-family:Georgia,serif}
+
+/* BUTTONS */
+.btn{cursor:pointer;font-size:13px;padding:7px 18px;border-radius:7px;border:1px solid #1e2d45;background:#111d2e;color:#8a9bb0;height:34px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:all .15s;font-family:Georgia,serif}
+.btn:hover{background:#162030;color:#c8a96e;border-color:#c8a96e44}
+.btn-dark{background:linear-gradient(135deg,#c8a96e,#a07840);color:#fff;border-color:transparent}
+.btn-dark:hover{opacity:.9}
+.btn-sm{height:29px;padding:4px 13px;font-size:12px}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* STAT CARDS */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:14px;margin-bottom:2.25rem}
+.stat-card{background:#111d2e;border-radius:12px;padding:1.375rem 1.375rem 1.125rem;position:relative;overflow:hidden;border:1px solid #1a2535}
+.stat-accent{position:absolute;top:0;left:0;right:0;height:2px;border-radius:12px 12px 0 0}
+.stat-label{font-size:11px;color:#3d4f63;margin-bottom:8px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-family:Georgia,serif}
+.stat-val{font-size:32px;font-weight:400;line-height:1;letter-spacing:.01em;font-family:Georgia,serif}
+.stat-sub{font-size:12px;color:#2d3f52;margin-top:5px;font-family:Georgia,serif}
+
+/* SECTION LABEL */
+.section-label{font-size:10px;font-weight:700;color:#2d3f52;text-transform:uppercase;letter-spacing:.1em;margin:0 0 .875rem;font-family:Georgia,serif}
+
+/* CARD PANELS */
+.card-panel{background:#111d2e;border-radius:12px;border:1px solid #1a2535;overflow:hidden;margin-bottom:1.375rem}
+.card-panel-header{padding:1rem 1.375rem;border-bottom:1px solid #1a2535;display:flex;align-items:center;justify-content:space-between}
+.card-panel-title{font-size:11px;font-weight:700;color:#3d4f63;text-transform:uppercase;letter-spacing:.08em;font-family:Georgia,serif}
+.card-panel-body{padding:1.125rem 1.375rem}
+
+/* TABLE */
+.table-wrap{background:#111d2e;border:1px solid #1a2535;border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:700;color:#2d3f52;text-transform:uppercase;letter-spacing:.08em;padding:11px 15px;text-align:left;background:#0d1520;border-bottom:1px solid #1a2535;white-space:nowrap;font-family:Georgia,serif}
+td{font-size:13px;padding:11px 15px;border-bottom:1px solid #162030;vertical-align:middle;color:#8a9bb0;font-family:Georgia,serif}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#131f30;color:#c8c4bc}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.02em;white-space:nowrap;font-family:Georgia,serif}
+.b-green{background:#0d2b1a;color:#4caf6e;border:1px solid #1a4a2e}
+.b-blue{background:#0d1e35;color:#5b9bd5;border:1px solid #1a3050}
+.b-amber{background:#2b1e0a;color:#c8a96e;border:1px solid #4a3518}
+.b-red{background:#2b0d0d;color:#e57373;border:1px solid #4a1a1a}
+.b-gray{background:#1a2535;color:#4a6080;border:1px solid #1e2d45}
+.b-purple{background:#1e0d35;color:#9b72cf;border:1px solid #341a50}
+.b-teal{background:#0d2b2b;color:#4db6ac;border:1px solid #1a4a4a}
+.b-dark{background:#c8a96e;color:#111;border:1px solid #a07840}
+
+/* FILTERS */
+.filters{display:flex;gap:8px;margin-bottom:1.125rem;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=date],input[type=email],input[type=url],select,textarea{font-size:13px;padding:7px 12px;border-radius:7px;border:1px solid #1e2d45;background:#0d1520;color:#8a9bb0;outline:none;transition:border .15s;font-family:Georgia,serif}
+input:focus,select:focus,textarea:focus{border-color:#c8a96e;color:#e8e6e0}
+.search-box{width:200px}
+.filter-sel{min-width:110px}
+
+/* MODAL */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;align-items:center;justify-content:center}
+.modal-backdrop.open{display:flex}
+.modal{background:#111d2e;border-radius:14px;padding:1.75rem;width:min(590px,95vw);max-height:90vh;overflow-y:auto;border:1px solid #1e2d45}
+.modal-title{font-size:18px;font-weight:400;margin-bottom:1.375rem;padding-bottom:.875rem;border-bottom:1px solid #1a2535;color:#e8e6e0;font-family:Georgia,serif;letter-spacing:.02em}
+.field{margin-bottom:.875rem}
+.field label{display:block;font-size:10px;color:#3d4f63;margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-family:Georgia,serif}
+.field input,.field select,.field textarea{width:100%}
+.field textarea{resize:vertical;min-height:76px;line-height:1.6}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:1.375rem;padding-top:1rem;border-top:1px solid #1a2535}
+
+/* ACTION BUTTONS */
+.act{cursor:pointer;background:none;border:none;font-size:12px;color:#2d3f52;padding:3px 8px;border-radius:5px;transition:all .15s;font-family:Georgia,serif}
+.act:hover{color:#c8a96e;background:#162030}
+
+/* MISC */
+.empty{text-align:center;padding:3rem;color:#2d3f52;font-size:14px;font-family:Georgia,serif}
+.toast{position:fixed;bottom:1.75rem;right:1.75rem;background:#c8a96e;color:#111;padding:.7rem 1.375rem;border-radius:8px;font-size:13px;z-index:999;display:none;font-family:Georgia,serif;font-weight:600}
+.info-box{background:#0d1520;border:1px solid #1a2535;border-radius:8px;padding:.875rem 1.125rem;font-size:13px;color:#4a6080;line-height:1.7;margin-bottom:1rem;font-family:Georgia,serif}
+.progress-wrap{height:4px;background:#1a2535;border-radius:10px;overflow:hidden}
+.progress-fill{height:4px;background:linear-gradient(90deg,#c8a96e,#a07840);border-radius:10px;transition:width .3s}
+.tab-bar{display:flex;border-bottom:1px solid #1a2535;margin-bottom:1.375rem}
+.tab{padding:.5rem 1.25rem;cursor:pointer;font-size:13px;color:#3d4f63;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:Georgia,serif}
+.tab.active{color:#c8a96e;border-bottom-color:#c8a96e}
+.warn-red{color:#e57373;font-weight:600}
+.warn-amber{color:#c8a96e;font-weight:600}
+.check-item{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:8px;border:1px solid #1a2535;background:#0d1520;font-size:13px;cursor:pointer;margin-bottom:5px;transition:background .12s;color:#8a9bb0;font-family:Georgia,serif}
+.check-item:hover{background:#111d2e;border-color:#1e2d45}
+.check-item.done{color:#2d3f52;text-decoration:line-through}
+.check-item input[type=checkbox]{cursor:pointer;width:15px;height:15px;flex-shrink:0;accent-color:#c8a96e}
+.ielts-banner{background:#2b1e0a;border:1px solid #4a3518;border-radius:10px;padding:.875rem 1.25rem;font-size:13px;color:#c8a96e;margin-bottom:1.375rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-family:Georgia,serif}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.profile-item{background:#0d1520;border:1px solid #1a2535;border-radius:10px;padding:.875rem 1.125rem}
+.profile-item label{font-size:10px;color:#2d3f52;text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:5px;font-weight:700;font-family:Georgia,serif}
+.profile-item .val{font-size:14px;color:#8a9bb0;font-family:Georgia,serif}
+.email-draft{background:#0d1520;border:1px solid #1a2535;border-radius:8px;padding:1.25rem;font-size:13px;line-height:1.8;white-space:pre-wrap;font-family:'Courier New',monospace;color:#8a9bb0}
+.tpl-card{background:#0d1520;border:1.5px solid #1a2535;border-radius:10px;padding:.875rem 1.25rem;margin-bottom:8px;cursor:pointer;transition:all .15s}
+.tpl-card:hover{border-color:#c8a96e44;background:#111d2e}
+.tpl-card.active{border-color:#c8a96e;background:#111d2e}
+.tpl-title{font-size:14px;font-weight:400;color:#c8c4bc;margin-bottom:3px;font-family:Georgia,serif}
+.tpl-desc{font-size:11px;color:#3d4f63;font-family:Georgia,serif}
+.prof-card{background:#111d2e;border:1px solid #1a2535;border-radius:12px;padding:1.25rem 1.375rem;margin-bottom:10px}
+
+/* TIMELINE */
+.tl-wrap{overflow-x:auto;padding-bottom:.25rem}
+.tl-canvas{position:relative;min-width:640px}
+.tl-month-label{position:absolute;font-size:9px;font-weight:700;color:#2d3f52;text-transform:uppercase;letter-spacing:.08em;font-family:Georgia,serif}
+.tl-gridline{position:absolute;top:28px;bottom:0;width:1px;background:#1a2535}
+.tl-today-line{position:absolute;top:28px;bottom:0;width:2px;background:#c8a96e;opacity:.8}
+.tl-today-label{position:absolute;top:10px;font-size:9px;font-weight:700;color:#c8a96e;transform:translateX(-50%);font-family:Georgia,serif}
+.tl-bar{position:absolute;height:24px;border-radius:6px;display:flex;align-items:center;padding:0 9px;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;cursor:default;letter-spacing:.02em;font-family:Georgia,serif}
+.tl-dot{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid #0f1724;cursor:default;transform:translateX(-50%)}
+.tl-legend{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+.tl-legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:#3d4f63;font-family:Georgia,serif}
+.tl-legend-dot{width:10px;height:10px;border-radius:3px}
+
+/* CALENDAR */
+.cal-wrap{background:#111d2e;border-radius:12px;border:1px solid #1a2535;overflow:hidden}
+.cal-header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.375rem;border-bottom:1px solid #1a2535}
+.cal-title{font-size:16px;font-weight:400;color:#e8e6e0;font-family:Georgia,serif;letter-spacing:.03em}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.cal-day-head{font-size:10px;font-weight:700;color:#2d3f52;text-align:center;padding:8px 0;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #162030;font-family:Georgia,serif}
+.cal-cell{min-height:76px;border-right:1px solid #162030;border-bottom:1px solid #162030;padding:5px 6px;background:#111d2e;vertical-align:top}
+.cal-cell:nth-child(7n){border-right:none}
+.cal-cell.other-month{background:#0d1520}
+.cal-cell.today{background:#1a2535}
+.cal-cell.today .cal-num{background:#c8a96e;color:#111;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+.cal-num{font-size:11px;font-weight:600;color:#3d4f63;margin-bottom:3px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
+.cal-event{font-size:10px;padding:2px 5px;border-radius:4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;line-height:1.4;font-family:Georgia,serif}
+
+@media(max-width:768px){.sidebar{width:0;display:none}.main{padding:1rem;max-width:100vw}.field-row{grid-template-columns:1fr}.profile-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="lock-screen">
+  <div id="lock-box">
+    <div id="lock-mark">Lab</div>
+    <div id="lock-title">Private portal</div>
+    <div id="lock-sub">Enter your password to continue</div>
+    <input id="lock-input" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')unlock()">
+    <button id="lock-btn" onclick="unlock()">Unlock</button>
+    <div id="lock-err"></div>
+  </div>
+</div>
+<div class="app" id="main-app" style="display:none">
+
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-mark"><span>MS</span></div>
+    <div class="brand-title">MS Tracker</div>
+    <div class="brand-sub">Uzair Ghous Ali</div>
+  </div>
+  <div class="sidebar-section">Overview</div>
+  <button class="nav-item active" onclick="nav('dashboard')"><span class="nav-icon">◈</span>Dashboard</button>
+  <button class="nav-item" onclick="nav('profile')"><span class="nav-icon">◉</span>My Profile</button>
+  <div class="sidebar-section">Applications</div>
+  <button class="nav-item" onclick="nav('universities')"><span class="nav-icon">◫</span>Universities</button>
+  <button class="nav-item" onclick="nav('scholarships')"><span class="nav-icon">◆</span>Scholarships</button>
+  <button class="nav-item" onclick="nav('professors')"><span class="nav-icon">◎</span>Professors</button>
+  <div class="sidebar-section">Tools</div>
+  <button class="nav-item" onclick="nav('documents')"><span class="nav-icon">◧</span>Documents</button>
+  <button class="nav-item" onclick="nav('tasks')"><span class="nav-icon">◱</span>Action Plan</button>
+  <button class="nav-item" onclick="nav('templates')"><span class="nav-icon">◻</span>Email Templates</button>
+  <div class="sidebar-footer">
+    <div class="sync-row"><span class="sync-dot" id="sync-dot"></span><span class="sync-text" id="sync-label">Not synced</span></div>
+    <button class="sb-btn" onclick="syncAll()">Sync now</button>
+    <button class="sb-btn" onclick="exportExcel()">Export to Excel</button>
+  </div>
+</nav>
+
+<main class="main">
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <div class="page-header">
+    <div><div class="page-title">Dashboard</div><div class="page-sub">Your MS application command center</div></div>
+  </div>
+  <div id="ielts-banner" class="ielts-banner" style="display:none">
+    IELTS is still pending. Universities marked with an asterisk require the score at submission. Your English proficiency letter is accepted at several German and Austrian universities in the interim.
+    <button class="btn btn-sm" onclick="nav('profile')">Update profile</button>
+  </div>
+  <div class="stats-row" id="dash-stats"></div>
+  <div class="card-panel">
+    <div class="card-panel-header"><span class="card-panel-title">Application timeline — next 7 months</span><span style="font-size:11px;color:#bbb">Bars show deadline positions. Red line is today.</span></div>
+    <div class="card-panel-body"><div class="tl-wrap"><div id="tl-container"></div></div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+    <div class="card-panel">
+      <div class="card-panel-header"><span class="card-panel-title">Upcoming deadlines</span></div>
+      <div class="card-panel-body" id="dash-deadlines" style="padding-top:.5rem"></div>
+    </div>
+    <div class="card-panel">
+      <div class="card-panel-header"><span class="card-panel-title">Urgent tasks</span></div>
+      <div class="card-panel-body" id="dash-tasks" style="padding-top:.5rem"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div id="page-profile" class="page">
+  <div class="page-header">
+    <div><div class="page-title">My Profile</div><div class="page-sub">Your academic and professional snapshot used across the system</div></div>
+    <button class="btn btn-dark" onclick="openProfileModal()">Edit profile</button>
+  </div>
+  <div id="profile-view"></div>
+</div>
+
+<!-- UNIVERSITIES -->
+<div id="page-universities" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Universities</div><div class="page-sub">Pre-loaded from research, plus your additions</div></div>
+    <button class="btn btn-dark" onclick="openUniModal()">Add university</button>
+  </div>
+  <div class="filters">
+    <input type="text" class="search-box" placeholder="Search..." id="uni-search" oninput="renderUnis()">
+    <select class="filter-sel" id="uni-country" onchange="renderUnis()"><option value="">All countries</option></select>
+    <select class="filter-sel" id="uni-status" onchange="renderUnis()">
+      <option value="">All statuses</option>
+      <option>Researching</option><option>Preparing docs</option><option>Applied</option>
+      <option>Interview</option><option>Decision pending</option><option>Accepted</option><option>Rejected</option>
+    </select>
+    <select class="filter-sel" id="uni-intake" onchange="renderUnis()">
+      <option value="">All intakes</option><option>Winter 2026</option><option>Summer 2027</option><option>Fall 2027</option>
+    </select>
+    <select class="filter-sel" id="uni-sort" onchange="renderUnis()">
+      <option value="deadline">By deadline</option><option value="country">By country</option>
+      <option value="status">By status</option><option value="tier">By tier</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table><thead><tr>
+      <th>University</th><th>Program</th><th>Country</th><th>Tier</th>
+      <th>Status</th><th>Deadline</th><th>IELTS</th><th>Fees per year</th><th>Docs</th><th></th>
+    </tr></thead>
+    <tbody id="uni-tbody"></tbody></table>
+  </div>
+</div>
+
+<!-- SCHOLARSHIPS -->
+<div id="page-scholarships" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Scholarships</div><div class="page-sub">All funding options relevant to your profile</div></div>
+    <button class="btn btn-dark" onclick="openSchModal()">Add scholarship</button>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" onclick="schTab('table',this)">List view</div>
+    <div class="tab" onclick="schTab('calendar',this)">Deadline calendar</div>
+  </div>
+  <div id="sch-table-view">
+    <div class="filters">
+      <input type="text" class="search-box" placeholder="Search..." id="sch-search" oninput="renderSchs()">
+      <select class="filter-sel" id="sch-status" onchange="renderSchs()">
+        <option value="">All statuses</option>
+        <option>Not started</option><option>Preparing</option><option>Applied</option>
+        <option>Result pending</option><option>Awarded</option><option>Rejected</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr>
+        <th>Scholarship</th><th>Country</th><th>Coverage</th><th>Amount</th><th>Deadline</th><th>Eligibility</th><th>Status</th><th></th>
+      </tr></thead>
+      <tbody id="sch-tbody"></tbody></table>
+    </div>
+  </div>
+  <div id="sch-calendar-view" style="display:none">
+    <div class="cal-wrap">
+      <div class="cal-header">
+        <button class="btn btn-sm" onclick="calMove(-1)">Previous</button>
+        <div class="cal-title" id="cal-title"></div>
+        <button class="btn btn-sm" onclick="calMove(1)">Next</button>
+      </div>
+      <div class="cal-grid" id="cal-days-head"></div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div style="display:flex;gap:14px;margin-top:.875rem;flex-wrap:wrap">
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#888"><span style="width:10px;height:10px;border-radius:3px;background:#1565c0;display:inline-block"></span>Scholarship deadline</span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#888"><span style="width:10px;height:10px;border-radius:3px;background:#2e7d32;display:inline-block"></span>University deadline</span>
+    </div>
+  </div>
+</div>
+
+<!-- PROFESSORS -->
+<div id="page-professors" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Professor Outreach</div><div class="page-sub">Track cold emails, replies, and follow-ups</div></div>
+    <button class="btn btn-dark" onclick="openProfModal()">Add professor</button>
+  </div>
+  <div class="filters">
+    <input type="text" class="search-box" placeholder="Search..." id="prof-search" oninput="renderProfs()">
+    <select class="filter-sel" id="prof-status" onchange="renderProfs()">
+      <option value="">All statuses</option>
+      <option>Not contacted</option><option>Email sent</option><option>Replied, interested</option>
+      <option>Replied, not available</option><option>No reply</option><option>Meeting scheduled</option>
+    </select>
+  </div>
+  <div id="prof-followup-banner" style="display:none" class="ielts-banner"></div>
+  <div id="prof-list"></div>
+</div>
+
+<!-- DOCUMENTS -->
+<div id="page-documents" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Documents</div><div class="page-sub">Per-university checklist and SOP version tracker</div></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" onclick="docTab('checklist',this)">Document checklist</div>
+    <div class="tab" onclick="docTab('sop',this)">SOP versions</div>
+  </div>
+  <div id="doc-checklist-view">
+    <div class="filters"><select style="width:280px" id="doc-uni-select" onchange="renderDocChecklist()"><option value="">Select a university...</option></select></div>
+    <div id="doc-checklist-body"></div>
+  </div>
+  <div id="doc-sop-view" style="display:none">
+    <div class="filters">
+      <select style="width:280px" id="sop-uni-select" onchange="renderSopView()"><option value="">Select a university...</option></select>
+      <button class="btn btn-sm btn-dark" onclick="addSopVersion()">Add version</button>
+    </div>
+    <div id="sop-body"></div>
+  </div>
+</div>
+
+<!-- TASKS -->
+<div id="page-tasks" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Action Plan</div><div class="page-sub">Pre-loaded roadmap from today until admission</div></div>
+    <button class="btn btn-dark" onclick="openTaskModal()">Add task</button>
+  </div>
+  <div class="filters">
+    <select class="filter-sel" id="task-priority" onchange="renderTasks()">
+      <option value="">All priorities</option><option>Urgent</option><option>Normal</option><option>Someday</option>
+    </select>
+    <select class="filter-sel" id="task-cat" onchange="renderTasks()">
+      <option value="">All categories</option>
+      <option>IELTS, Language</option><option>APS Certificate</option><option>GRE</option>
+      <option>Documents</option><option>Application</option><option>Scholarship</option>
+      <option>Professor outreach</option><option>Visa</option><option>Other</option>
+    </select>
+    <select class="filter-sel" id="task-status" onchange="renderTasks()">
+      <option value="">All</option><option>Pending</option><option>Done</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table><thead><tr>
+      <th style="width:34px"></th><th>Task</th><th>Category</th><th>Due date</th><th>Priority</th><th></th>
+    </tr></thead><tbody id="task-tbody"></tbody></table>
+  </div>
+</div>
+
+<!-- TEMPLATES -->
+<div id="page-templates" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Email Templates</div><div class="page-sub">Click a template, fill in the blanks, copy and send</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:260px 1fr;gap:1.25rem;align-items:start">
+    <div id="tpl-list"></div>
+    <div>
+      <div id="tpl-fields"></div>
+      <div id="tpl-output" class="email-draft" style="display:none"></div>
+      <div id="tpl-copy-btn" style="display:none;margin-top:.75rem">
+        <button class="btn btn-dark" onclick="copyTemplate()">Copy to clipboard</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- MODALS -->
+<div class="modal-backdrop" id="uni-modal" onclick="closeBg(event,'uni-modal')">
+<div class="modal">
+  <div class="modal-title" id="uni-modal-title">Add university</div>
+  <div class="field-row">
+    <div class="field"><label>University name</label><input id="u-name" type="text" placeholder="e.g. TU Dresden"></div>
+    <div class="field"><label>Country</label><input id="u-country" type="text" placeholder="e.g. Germany"></div>
+  </div>
+  <div class="field"><label>Program name</label><input id="u-prog" type="text" placeholder="e.g. M.Sc. Nanoelectronic Systems"></div>
+  <div class="field-row">
+    <div class="field"><label>Intake</label><select id="u-intake"><option>Winter 2026</option><option>Summer 2027</option><option>Fall 2027</option><option>Other</option></select></div>
+    <div class="field"><label>Tier</label><select id="u-tier"><option>Safe</option><option>Match</option><option>Reach</option></select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>Application deadline</label><input id="u-deadline" type="date"></div>
+    <div class="field"><label>Status</label><select id="u-status"><option>Researching</option><option>Preparing docs</option><option>Applied</option><option>Interview</option><option>Decision pending</option><option>Accepted</option><option>Rejected</option></select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>Annual fees</label><input id="u-fees" type="text" placeholder="e.g. Free or €3,000"></div>
+    <div class="field"><label>IELTS required</label><select id="u-ielts"><option>6.5</option><option>7.0</option><option>6.0</option><option>Not required</option><option>MOI accepted</option><option>Unknown</option></select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>GRE required</label><select id="u-gre"><option>Not required</option><option>Mandatory</option><option>Optional</option></select></div>
+    <div class="field"><label>Min CGPA</label><input id="u-cgpa" type="text" placeholder="e.g. 3.0"></div>
+  </div>
+  <div class="field"><label>Program URL</label><input id="u-url" type="url" placeholder="https://..."></div>
+  <div class="field"><label>Application portal URL</label><input id="u-portal" type="url" placeholder="https://..."></div>
+  <div class="field"><label>Linked scholarships</label><input id="u-schlink" type="text" placeholder="e.g. DAAD, Erasmus Mundus"></div>
+  <div class="field"><label>Notes</label><textarea id="u-notes" rows="2"></textarea></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('uni-modal')">Cancel</button>
+    <button class="btn btn-dark" onclick="saveUni()">Save</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="sch-modal" onclick="closeBg(event,'sch-modal')">
+<div class="modal">
+  <div class="modal-title" id="sch-modal-title">Add scholarship</div>
+  <div class="field-row">
+    <div class="field"><label>Name</label><input id="s-name" type="text"></div>
+    <div class="field"><label>Country</label><input id="s-country" type="text"></div>
+  </div>
+  <div class="field"><label>Coverage</label><select id="s-coverage"><option>Full (tuition, living, travel)</option><option>Tuition and living</option><option>Tuition only</option><option>Living stipend only</option><option>Partial</option></select></div>
+  <div class="field-row">
+    <div class="field"><label>Amount or value</label><input id="s-amount" type="text"></div>
+    <div class="field"><label>Deadline</label><input id="s-deadline" type="date"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>Status</label><select id="s-status"><option>Not started</option><option>Preparing</option><option>Applied</option><option>Result pending</option><option>Awarded</option><option>Rejected</option></select></div>
+    <div class="field"><label>Eligibility</label><select id="s-elig"><option>Eligible</option><option>Likely eligible</option><option>Check requirement</option><option>Not eligible</option></select></div>
+  </div>
+  <div class="field"><label>Apply URL</label><input id="s-url" type="url" placeholder="https://..."></div>
+  <div class="field"><label>Notes</label><textarea id="s-notes" rows="2"></textarea></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('sch-modal')">Cancel</button>
+    <button class="btn btn-dark" onclick="saveSch()">Save</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="prof-modal" onclick="closeBg(event,'prof-modal')">
+<div class="modal">
+  <div class="modal-title" id="prof-modal-title">Add professor</div>
+  <div class="field-row">
+    <div class="field"><label>Name</label><input id="p-name" type="text"></div>
+    <div class="field"><label>University</label><input id="p-uni" type="text"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>Department or lab</label><input id="p-dept" type="text"></div>
+    <div class="field"><label>Email</label><input id="p-email" type="email"></div>
+  </div>
+  <div class="field"><label>Research area</label><input id="p-area" type="text"></div>
+  <div class="field-row">
+    <div class="field"><label>Status</label><select id="p-status"><option>Not contacted</option><option>Email sent</option><option>Replied, interested</option><option>Replied, not available</option><option>No reply</option><option>Meeting scheduled</option></select></div>
+    <div class="field"><label>Date contacted</label><input id="p-date" type="date"></div>
+  </div>
+  <div class="field"><label>Profile or lab URL</label><input id="p-url" type="url" placeholder="https://..."></div>
+  <div class="field"><label>Notes</label><textarea id="p-notes" rows="2"></textarea></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('prof-modal')">Cancel</button>
+    <button class="btn" onclick="generateDraftFromModal()">Generate email draft</button>
+    <button class="btn btn-dark" onclick="saveProfEntry()">Save</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="task-modal" onclick="closeBg(event,'task-modal')">
+<div class="modal">
+  <div class="modal-title">Add task</div>
+  <div class="field"><label>Task</label><input id="t-task" type="text"></div>
+  <div class="field-row">
+    <div class="field"><label>Category</label><select id="t-cat"><option>IELTS, Language</option><option>APS Certificate</option><option>GRE</option><option>Documents</option><option>Application</option><option>Scholarship</option><option>Professor outreach</option><option>Visa</option><option>Other</option></select></div>
+    <div class="field"><label>Priority</label><select id="t-priority"><option>Urgent</option><option>Normal</option><option>Someday</option></select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>Due date</label><input id="t-due" type="date"></div>
+    <div class="field"><label>Status</label><select id="t-status"><option>Pending</option><option>Done</option></select></div>
+  </div>
+  <div class="field"><label>Notes</label><textarea id="t-notes" rows="2"></textarea></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('task-modal')">Cancel</button>
+    <button class="btn btn-dark" onclick="saveTask()">Save</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="profile-modal" onclick="closeBg(event,'profile-modal')">
+<div class="modal">
+  <div class="modal-title">Edit profile</div>
+  <div class="field-row">
+    <div class="field"><label>Full name</label><input id="pr-name" type="text"></div>
+    <div class="field"><label>CGPA</label><input id="pr-cgpa" type="text"></div>
+  </div>
+  <div class="field"><label>Degree</label><input id="pr-degree" type="text"></div>
+  <div class="field"><label>Specialization</label><input id="pr-spec" type="text"></div>
+  <div class="field-row">
+    <div class="field"><label>Industry experience</label><input id="pr-exp" type="text"></div>
+    <div class="field"><label>Publication</label><input id="pr-pub" type="text"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>IELTS status</label><select id="pr-ielts"><option>Pending (exam in 2 months)</option><option>Score: 6.5</option><option>Score: 7.0</option><option>Score: other</option></select></div>
+    <div class="field"><label>English proficiency letter</label><select id="pr-moi"><option>Available (MOI English)</option><option>Not available</option></select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label>GRE status</label><select id="pr-gre"><option>Not taken</option><option>Registered</option><option>Score available</option></select></div>
+    <div class="field"><label>APS Certificate</label><select id="pr-aps"><option>Not started</option><option>Applied</option><option>Received</option></select></div>
+  </div>
+  <div class="field"><label>Target countries</label><input id="pr-countries" type="text"></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('profile-modal')">Cancel</button>
+    <button class="btn btn-dark" onclick="saveProfile()">Save</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="draft-modal" onclick="closeBg(event,'draft-modal')">
+<div class="modal">
+  <div class="modal-title">Cold email draft</div>
+  <div class="info-box" style="font-size:12px">Generated from your profile. Edit the bracketed parts before sending. Add one specific paper from the professor to make it personal.</div>
+  <div id="draft-content" class="email-draft"></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal('draft-modal')">Close</button>
+    <button class="btn btn-dark" onclick="copyDraft()">Copy to clipboard</button>
+  </div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbxMoxR7IWjfYAhLvCp8j4NlinHAd5gV9o1ewL_ayfuvcqEtASujcWUIOSZcJMWdecg/exec';
+let db={universities:[],scholarships:[],tasks:[],professors:[],documents:{},profile:{},sop_versions:{}};
+let editId={};
+let calYear=new Date().getFullYear(),calMonth=new Date().getMonth();
+let activeTpl=null;
+
+const DOCS=['Transcripts (attested)','Degree certificate','English proficiency letter (MOI)','IELTS score report','CV and Resume','Statement of Purpose (SOP)','Recommendation letter 1','Recommendation letter 2','Recommendation letter 3','APS certificate','DAAD application form (if applicable)','Passport copy','Motivation letter','Portfolio or publication proof'];
+
+const DP={name:'Syed Uzair Ghous Ali',cgpa:'3.03 / 4.0',degree:'B.Sc. Electrical Engineering, Namal University Mianwali (2025)',spec:'Chip Design, FPGA, RISC-V, Design Verification, Embedded Systems, IC Design',exp:'1 year FPGA and Design Verification (Mstronix, Bielefeld University)',pub:'IEEE, FOSSSC (during B.Sc.)',ielts:'Pending (exam in 2 months)',moi:'Available (MOI English)',gre:'Not taken',aps:'Not started',countries:'Germany, Austria, Netherlands, Sweden, France, Saudi Arabia, USA, UK'};
+
+const DU=[
+  {id:'u1',name:'University of Stuttgart',country:'Germany',program:'M.Sc. Information Technology (INFOTECH)',intake:'Winter 2026',tier:'Match',deadline:'2027-01-15',status:'Researching',fees:'€3,000 per year',ielts:'7.0',gre:'Not required',cgpa:'2.8',url:'https://www.infotech.uni-stuttgart.de',portal:'https://campus.uni-stuttgart.de',schlink:'DAAD',notes:'Embedded Systems, Computer HW-SW, Test and Reliability tracks. Top German pick. IELTS 7.0 is strict.'},
+  {id:'u2',name:'University of Stuttgart',country:'Germany',program:'M.Sc. Electrical Engineering (EENG)',intake:'Winter 2026',tier:'Match',deadline:'2027-01-15',status:'Researching',fees:'€3,000 per year',ielts:'6.5',gre:'Not required',cgpa:'2.8',url:'https://www.uni-stuttgart.de/en/study/study-programs/Electrical-Engineering-M.Sc./',portal:'https://campus.uni-stuttgart.de',schlink:'DAAD',notes:'Parallel to INFOTECH. Nano and Optoelectronics track. English, no German needed.'},
+  {id:'u3',name:'TU Dresden',country:'Germany',program:'M.Sc. Nanoelectronic Systems',intake:'Winter 2026',tier:'Match',deadline:'2026-07-15',status:'Researching',fees:'Free (semester fee around €288)',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://tu-dresden.de/ing/elektrotechnik',portal:'https://uni-assist.de',schlink:'DAAD',notes:'IC design, semiconductor, RF IC. Dresden is a major European microelectronics hub. Excellent chip fit.'},
+  {id:'u4',name:'TU Berlin',country:'Germany',program:'M.Sc. Computer Engineering',intake:'Winter 2026',tier:'Match',deadline:'2026-08-31',status:'Researching',fees:'Free (semester fee around €340)',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://www.tu.berlin/en/',portal:'https://uni-assist.de',schlink:'DAAD',notes:'Tuition-free. English-taught. APS certificate required.'},
+  {id:'u5',name:'RWTH Aachen',country:'Germany',program:'M.Sc. Electrical and Computer Engineering',intake:'Summer 2027',tier:'Match',deadline:'2027-02-01',status:'Researching',fees:'Free (semester fee around €300)',ielts:'6.5',gre:'Mandatory',cgpa:'3.0',url:'https://www.rwth-aachen.de',portal:'https://www.campus.rwth-aachen.de',schlink:'DAAD',notes:'GRE mandatory for non-EU, no exceptions. Module matching form required.'},
+  {id:'u6',name:'FAU Erlangen-Nürnberg',country:'Germany',program:'M.Sc. Advanced Signal Processing and Communications',intake:'Winter 2026',tier:'Match',deadline:'2026-03-31',status:'Researching',fees:'Free (semester fee around €127)',ielts:'6.0',gre:'Optional',cgpa:'3.0',url:'https://www.fau.eu',portal:'https://campo.fau.de',schlink:'DAAD',notes:'Fraunhofer microelectronics labs. Around 10 percent admit rate.'},
+  {id:'u7',name:'TU Wien',country:'Austria',program:'M.Sc. Embedded Computing Systems',intake:'Winter 2026',tier:'Match',deadline:'2026-07-15',status:'Researching',fees:'Around €1,450 per year',ielts:'MOI accepted',gre:'Not required',cgpa:'3.0',url:'https://informatics.tuwien.ac.at/master/embedded-computing-systems/',portal:'https://tuwien.at',schlink:'',notes:'Digital and analog circuit design plus cyber-physical systems. Very low cost. MOI letter accepted.'},
+  {id:'u8',name:'TU Graz',country:'Austria',program:'M.Sc. Information and Computer Engineering',intake:'Winter 2026',tier:'Match',deadline:'2026-11-30',status:'Researching',fees:'Around €1,450 per year',ielts:'MOI accepted',gre:'Not required',cgpa:'3.0',url:'https://www.tugraz.at',portal:'https://online.tugraz.at',schlink:'',notes:'Microelectronics and IC Design track. Excellent fit. Low cost.'},
+  {id:'u9',name:'KTH Royal Institute of Technology',country:'Sweden',program:'M.Sc. Embedded Systems',intake:'Fall 2027',tier:'Match',deadline:'2027-01-15',status:'Researching',fees:'Around €15,500 per year',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://www.kth.se/en/studies/master/embedded-systems',portal:'https://www.universityadmissions.se',schlink:'KTH Scholarship, Swedish Institute',notes:'KTH Scholarship covers full tuition, around 8 percent awarded. SI Scholarship covers tuition and living.'},
+  {id:'u10',name:'TU Delft',country:'Netherlands',program:'M.Sc. Microelectronics and Embedded Systems',intake:'Fall 2027',tier:'Reach',deadline:'2027-04-01',status:'Researching',fees:'Around €22,000 per year',ielts:'7.0',gre:'Not required',cgpa:'3.0',url:'https://www.tudelft.nl',portal:'https://www.studielink.nl',schlink:'',notes:'Strong field fit. High tuition so pursue scholarship.'},
+  {id:'u11',name:'Eindhoven University of Technology',country:'Netherlands',program:'M.Sc. Embedded Systems',intake:'Fall 2027',tier:'Reach',deadline:'2027-05-01',status:'Researching',fees:'Around €21,000 per year',ielts:'6.5',gre:'Not required',cgpa:'3.2',url:'https://www.tue.nl',portal:'https://www.tue.nl/en/education/graduate-school',schlink:'NL Scholarship',notes:'Min 8.0 out of 10. NL Scholarship available for €5,000.'},
+  {id:'u12',name:'KAUST',country:'Saudi Arabia',program:'M.S. Electrical and Computer Engineering',intake:'Fall 2027',tier:'Reach',deadline:'2027-05-07',status:'Researching',fees:'Full fellowship covers everything',ielts:'6.5',gre:'Not required',cgpa:'3.3',url:'https://www.kaust.edu.sa',portal:'https://admissions.kaust.edu.sa',schlink:'KAUST Fellowship',notes:'Fellowship worth around $70,000 to $80,000 per year. Aspirational reach at CGPA 3.03. Apply early and lean on your publication.'},
+  {id:'u13',name:'University of Southampton',country:'UK',program:'MSc Microelectronics Systems Design',intake:'Fall 2027',tier:'Reach',deadline:'2027-09-02',status:'Researching',fees:'Around £33,000 per year',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://www.southampton.ac.uk/courses/microelectronics-systems-design-masters-msc',portal:'https://www.southampton.ac.uk',schlink:'ECS Commonwealth, ECS Global',notes:'Best UK chip-design program. Only pursue with ECS Commonwealth scholarship. Pakistan is eligible. One-year program.'},
+  {id:'u14',name:'Arizona State University',country:'USA',program:'M.S. Electrical Engineering',intake:'Fall 2027',tier:'Safe',deadline:'2026-12-31',status:'Researching',fees:'Around $39,000 per year',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://engineering.asu.edu/graduate/',portal:'https://graduate.asu.edu',schlink:'Fulbright',notes:'No GRE required. CGPA floor of 3.0 is met. Large program. Seek RA or TA funding.'},
+  {id:'u15',name:'University of Texas at Austin',country:'USA',program:'M.S. Electrical and Computer Engineering',intake:'Fall 2027',tier:'Reach',deadline:'2026-12-15',status:'Researching',fees:'Around $30,000 per year',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://ece.utexas.edu/academics/graduate',portal:'https://ece.utexas.edu',schlink:'Fulbright',notes:'No GRE. Excellent chip design faculty. RA and TA funding is competitive.'},
+  {id:'u16',name:'Erasmus Mundus EMECS',country:'Multi (DE, UK, IT, NO)',program:'M.Sc. Embedded Computing Systems (Joint)',intake:'Fall 2027',tier:'Match',deadline:'2027-01-31',status:'Researching',fees:'€4,000 per semester, covered by scholarship',ielts:'6.5',gre:'Not required',cgpa:'3.0',url:'https://www.master-emecs.eu',portal:'https://www.master-emecs.eu/application',schlink:'Erasmus Mundus Category A (full)',notes:'Top recommendation. Full tuition plus €1,000 per month plus €4,000 per year travel. Around 15 to 20 awards per intake. Perfect SoC and embedded chip fit.'},
+];
+
+const DS=[
+  {id:'s1',name:'Erasmus Mundus EMECS Scholarship',country:'Multi-country',coverage:'Full (tuition, living, travel)',amount:'€4,000/semester tuition, €1,000/month, €4,000/yr travel',deadline:'2027-01-31',status:'Not started',eligibility:'Eligible',url:'https://www.master-emecs.eu/application',notes:'Category A for non-EU students. Around 15 to 20 awards per intake. Applications open around October. IELTS 6.5 required. Top priority.'},
+  {id:'s2',name:'DAAD Study Scholarship',country:'Germany',coverage:'Living stipend only',amount:'€992/month, plus health insurance, plus travel allowance',deadline:'2026-11-01',status:'Not started',eligibility:'Eligible',url:'https://www.daad.de/en/study-and-research-in-germany/scholarships/',notes:'For recent graduates. Apply separately to both DAAD and the university. Start around 12 months ahead.'},
+  {id:'s3',name:'KAUST Fellowship',country:'Saudi Arabia',coverage:'Full (tuition, living, housing)',amount:'Around $20,000/yr stipend, plus $7,000/yr housing, plus insurance',deadline:'2027-05-07',status:'Not started',eligibility:'Check requirement',url:'https://admissions.kaust.edu.sa',notes:'Automatic on admission. No GRE required. 90 percent of admitted students have GPA above 3.3. Aspirational reach but apply early.'},
+  {id:'s4',name:'Fulbright Pakistan (USEFP)',country:'USA',coverage:'Full (tuition, stipend, airfare, insurance)',amount:'Full funding, varies by university',deadline:'2027-04-01',status:'Not started',eligibility:'Eligible',url:'https://www.usefp.org',notes:'GRE mandatory with minimum 145 on each section. Two-year home residency obligation. Apply around 12 months ahead.'},
+  {id:'s5',name:'KTH Scholarship',country:'Sweden',coverage:'Tuition only',amount:'Full tuition waiver, around SEK 180,000 per year',deadline:'2027-01-15',status:'Not started',eligibility:'Eligible',url:'https://www.kth.se/en/studies/master/admissions/scholarships/kth-scholarship-1.72827',notes:'Around 8 percent of admitted students are awarded. Apply via universityadmissions.se.'},
+  {id:'s6',name:'Swedish Institute Scholarship',country:'Sweden',coverage:'Full (tuition, living)',amount:'SEK 11,000/month living, plus tuition',deadline:'2027-02-01',status:'Not started',eligibility:'Likely eligible',url:'https://si.se/en/apply/scholarships/',notes:'For global professionals. Strong leadership profile helps. Pakistan is eligible.'},
+  {id:'s7',name:'Paris-Saclay International Master Scholarship',country:'France',coverage:'Partial',amount:'€10,000 per year',deadline:'2027-03-31',status:'Not started',eligibility:'Likely eligible',url:'https://www.universite-paris-saclay.fr/en/admission/bourses-et-aides-financieres/international-masters-scholarships-program',notes:'Apply via the Paris-Saclay master admission process.'},
+  {id:'s8',name:'Eiffel Excellence Scholarship',country:'France',coverage:'Living stipend only',amount:'Around €1,181/month, plus benefits',deadline:'2027-01-08',status:'Not started',eligibility:'Check requirement',url:'https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence',notes:'Age cap of 27 for master students. Nominated by French institution only. Check age eligibility first.'},
+  {id:'s9',name:'HEC Pakistan Overseas Scholarship',country:'Pakistan (for abroad)',coverage:'Full if awarded',amount:'Varies',deadline:'2027-03-01',status:'Not started',eligibility:'Check requirement',url:'https://www.hec.gov.pk',notes:'Primarily PhD and faculty now. Monitor HEC website for MS rounds.'},
+  {id:'s10',name:'ECS Commonwealth Scholarship (Southampton)',country:'UK',coverage:'Partial',amount:'£3,000',deadline:'2027-06-01',status:'Not started',eligibility:'Eligible',url:'https://www.southampton.ac.uk/engineering/postgraduate/fees-and-funding.page',notes:'Pakistan is eligible. Apply alongside Southampton MSc Microelectronics admission.'},
+];
+
+const DT=[
+  {id:'t1',task:'Book IELTS Academic exam, target score 6.5 or above',cat:'IELTS, Language',due:'2026-08-15',priority:'Urgent',status:'Pending',notes:'IELTS Academic, not General. British Council Pakistan or IDP.'},
+  {id:'t2',task:'Apply for APS Certificate, mandatory for Germany',cat:'APS Certificate',due:'2026-08-01',priority:'Urgent',status:'Pending',notes:'Go to aps-germany.de. Takes 4 to 8 weeks. Required before any German application.'},
+  {id:'t3',task:'Get attested and notarized copies of transcripts and degree',cat:'Documents',due:'2026-08-31',priority:'Urgent',status:'Pending',notes:'Need both Namal University original and HEC attested copies.'},
+  {id:'t4',task:'Request 2 to 3 recommendation letters from professor and employer',cat:'Documents',due:'2026-09-15',priority:'Urgent',status:'Pending',notes:'Ask Dr. Tassadaq Hussain plus your FPGA manager at Mstronix. Give them at least 6 weeks.'},
+  {id:'t5',task:'Draft base Statement of Purpose (SOP)',cat:'Documents',due:'2026-09-30',priority:'Normal',status:'Pending',notes:'One page base SOP. Foreground IEEE FOSSSC publication and FPGA experience.'},
+  {id:'t6',task:'Update CV and resume, single clean version for Europe',cat:'Documents',due:'2026-09-15',priority:'Normal',status:'Pending',notes:'No AI-sounding words. Short sentences. Include IEEE FOSSSC publication prominently.'},
+  {id:'t7',task:'Research and email professors at TU Dresden Nanoelectronics',cat:'Professor outreach',due:'2026-09-01',priority:'Normal',status:'Pending',notes:'Find 2 to 3 professors in chip design or IC design area. Send cold email with research interest.'},
+  {id:'t8',task:'Research and email professors at Stuttgart INFOTECH',cat:'Professor outreach',due:'2026-09-15',priority:'Normal',status:'Pending',notes:'Focus on Embedded Systems and HW-SW codesign faculty.'},
+  {id:'t9',task:'Decide on GRE, take it if applying to RWTH or Fulbright',cat:'GRE',due:'2026-10-01',priority:'Normal',status:'Pending',notes:'RWTH Aachen: GRE mandatory. Fulbright: GRE mandatory. All other targets: not required.'},
+  {id:'t10',task:'Apply to Erasmus Mundus EMECS, opens around October 2026',cat:'Scholarship',due:'2027-01-31',priority:'Urgent',status:'Pending',notes:'Top priority full scholarship. Opens October 2026. Deadline around January 2027. IELTS 6.5 required.'},
+  {id:'t11',task:'Apply to DAAD Study Scholarship',cat:'Scholarship',due:'2026-11-01',priority:'Urgent',status:'Pending',notes:'Apply 12 months ahead. Separate from university application. Start early.'},
+  {id:'t12',task:'Submit TU Dresden application via uni-assist',cat:'Application',due:'2026-07-15',priority:'Normal',status:'Pending',notes:'Earliest German deadline. APS and IELTS must be ready before this.'},
+  {id:'t13',task:'Submit Stuttgart INFOTECH and EENG applications',cat:'Application',due:'2027-01-15',priority:'Normal',status:'Pending',notes:'Both programs, same portal. IELTS 7.0 for INFOTECH, 6.5 for EENG.'},
+  {id:'t14',task:'Submit TU Wien application',cat:'Application',due:'2026-07-15',priority:'Normal',status:'Pending',notes:'MOI letter is acceptable. Very low cost. Excellent embedded and IC fit.'},
+  {id:'t15',task:'Check Fulbright Pakistan 2027 cycle opening date',cat:'Scholarship',due:'2026-10-01',priority:'Normal',status:'Pending',notes:'2026 cycle closed April 2026. Monitor usefp.org for 2027 opening.'},
+];
+
+const TEMPLATES=[
+  {id:'tpl1',title:'Cold email to professor',desc:'First contact with a professor you want to work with',fields:[{id:'prof_name',label:'Professor name'},{id:'prof_uni',label:'University'},{id:'research_area',label:'Research area of the professor'},{id:'specific_paper',label:'One specific paper or project you read'}],gen:(f)=>{const p=db.profile;return`Subject: Prospective MS Student, Interest in Your Research on ${f.research_area||'[Research Area]'}\n\nDear ${f.prof_name||'Professor'},\n\nI am writing to express my interest in your research on ${f.research_area||'[research area]'} at ${f.prof_uni||'[University]'}. I am a recent B.Sc. Electrical Engineering graduate from Namal University Mianwali, Pakistan (2025), and I am applying for MS programs for Winter 2026 and Fall 2027 intake.\n\nMy background is in ${p.spec||'chip design, FPGA, RISC-V, design verification, and embedded systems'}. I have ${p.exp||'one year of industry experience in FPGA and design verification'}, and during my undergraduate studies I published a paper at IEEE FOSSSC, which reflects my interest in applied hardware research.\n\nI recently read your work on ${f.specific_paper||'[paper or project title]'} and found it directly relevant to my interests. I would welcome the opportunity to contribute to your lab as a graduate student.\n\nCould you please let me know if you are currently accepting MS students for the upcoming intake, and whether there is any funded position available in your group? I have attached my CV for your reference.\n\nThank you for your time.\n\nRegards,\n${p.name||'Syed Uzair Ghous Ali'}\nB.Sc. Electrical Engineering, Namal University Mianwali\nCGPA: ${p.cgpa||'3.03 / 4.0'}, IEEE FOSSSC Publication, ${p.exp||'1 year FPGA and Design Verification'}\nEmail: uzairghous.ali@gmail.com`;}},
+  {id:'tpl2',title:'Follow-up after no reply',desc:'Send this 14 days after your first email if you got no reply',fields:[{id:'prof_name',label:'Professor name'},{id:'prof_uni',label:'University'},{id:'first_date',label:'Date you sent the first email'}],gen:(f)=>{const p=db.profile;return`Subject: Follow-up, Prospective MS Student Inquiry\n\nDear ${f.prof_name||'Professor'},\n\nI hope this message finds you well. I am writing to follow up on my earlier email from ${f.first_date||'[date]'} regarding my interest in joining your research group at ${f.prof_uni||'[University]'} as an MS student.\n\nI understand you may be very busy, and I wanted to make sure my message did not get lost. I remain genuinely interested in your work and would appreciate even a brief reply.\n\nTo summarize my profile: I am ${p.name||'Syed Uzair Ghous Ali'}, a B.Sc. Electrical Engineering graduate from Namal University Mianwali (CGPA ${p.cgpa||'3.03 / 4.0'}), with ${p.exp||'one year of FPGA and design verification experience'} and an IEEE FOSSSC publication.\n\nThank you for your time.\n\nRegards,\n${p.name||'Syed Uzair Ghous Ali'}\nEmail: uzairghous.ali@gmail.com`;}},
+  {id:'tpl3',title:'Email to admissions office',desc:'Ask about your application status or a specific requirement',fields:[{id:'uni_name',label:'University name'},{id:'program_name',label:'Program name'},{id:'specific_question',label:'Your specific question'}],gen:(f)=>{const p=db.profile;return`Subject: Inquiry Regarding MS Application, ${f.program_name||'[Program]'}\n\nDear Admissions Team,\n\nI am writing to inquire about the MS program in ${f.program_name||'[Program]'} at ${f.uni_name||'[University]'}. I am a prospective international student from Pakistan, planning to apply for the upcoming intake.\n\nMy specific question is: ${f.specific_question||'[Your question here]'}\n\nFor context, I hold a B.Sc. in Electrical Engineering from Namal University Mianwali (CGPA ${p.cgpa||'3.03 / 4.0'}), with experience in FPGA design and verification and an IEEE publication. I would be grateful for any guidance you can provide.\n\nThank you for your assistance.\n\nRegards,\n${p.name||'Syed Uzair Ghous Ali'}\nEmail: uzairghous.ali@gmail.com`;}},
+  {id:'tpl4',title:'Request recommendation letter',desc:'Ask a professor or employer to write a recommendation',fields:[{id:'rec_name',label:'Name of the person you are asking'},{id:'university_target',label:'University you are applying to'},{id:'deadline',label:'Deadline for the letter'}],gen:(f)=>{const p=db.profile;return`Subject: Request for Recommendation Letter, MS Application\n\nDear ${f.rec_name||'[Name]'},\n\nI hope you are doing well. I am writing to respectfully request a recommendation letter in support of my MS application to ${f.university_target||'[University]'}.\n\nThe deadline for submission of recommendation letters is ${f.deadline||'[date]'}. Your recommendation would carry great weight given your knowledge of my work in [relevant course or project you did together].\n\nI will provide you with all necessary details including my CV, SOP, and any forms required by the university. Please let me know if you are willing to support my application and if you need anything from my side.\n\nThank you very much for your time and support.\n\nRegards,\n${p.name||'Syed Uzair Ghous Ali'}\n${p.degree||'B.Sc. Electrical Engineering, Namal University Mianwali'}\nEmail: uzairghous.ali@gmail.com`;}},
+  {id:'tpl5',title:'Application status follow-up',desc:'Follow up with a university on a submitted application',fields:[{id:'uni_name',label:'University name'},{id:'program_name',label:'Program name'},{id:'submit_date',label:'Date you submitted the application'}],gen:(f)=>{const p=db.profile;return`Subject: Follow-up on MS Application Status, ${f.program_name||'[Program]'}\n\nDear Admissions Office,\n\nI am writing to follow up on my application for the MS program in ${f.program_name||'[Program]'} at ${f.uni_name||'[University]'}, which I submitted on ${f.submit_date||'[date]'}.\n\nI wanted to confirm that my application is complete and to inquire about the expected timeline for admissions decisions. If there are any outstanding documents or additional information required from my side, please let me know.\n\nThank you for your time.\n\nRegards,\n${p.name||'Syed Uzair Ghous Ali'}\nEmail: uzairghous.ali@gmail.com`;}},
+];
+
+// TIER COLORS
+const TIER_COLORS={Safe:{bar:'#4caf6e',bg:'#0d2b1a',text:'#4caf6e'},Match:{bar:'#5b9bd5',bg:'#0d1e35',text:'#5b9bd5'},Reach:{bar:'#e57373',bg:'#2b0d0d',text:'#e57373'}};
+const STAT_COLORS=['#4caf6e','#c8a96e','#e57373','#5b9bd5','#9b72cf'];
+
+// ---- SYNC ----
+async function syncFromSheet(){
+  const hasCach=loadCache();
+  if(hasCach){renderAll();setSS('ok');}
+  else setSS('syncing');
+  try{
+    const r=await fetch(API+'?action=read&tab=profile');
+    const j=await r.json();
+    if(j.status==='ok'&&j.data&&j.data.length>1){
+      const l={};j.data.slice(1).forEach(r=>r[0]&&(l[r[0]]=r[1]||''));
+      db.profile=Object.keys(l).length>0?l:{...DP};
+    }else db.profile={...DP};
+  }catch(e){db.profile={...DP};}
+  for(const tab of['universities','scholarships','tasks','professors']){
+    try{
+      const r=await fetch(API+`?action=read&tab=${tab}`);const j=await r.json();
+      if(j.status==='ok'&&j.data&&j.data.length>1){
+        const keys=j.data[0];
+        db[tab]=j.data.slice(1).filter(r=>r[0]).map(r=>{const o={};keys.forEach((k,i)=>o[k]=r[i]||'');return o;});
+        if(!db[tab].length){if(tab==='universities')db.universities=[...DU];else if(tab==='scholarships')db.scholarships=[...DS];else if(tab==='tasks')db.tasks=[...DT];await wt(tab);}
+      }else{
+        if(tab==='universities'){db.universities=[...DU];await wt('universities');}
+        else if(tab==='scholarships'){db.scholarships=[...DS];await wt('scholarships');}
+        else if(tab==='tasks'){db.tasks=[...DT];await wt('tasks');}
+        else db[tab]=[];
+      }
+    }catch(e){db[tab]=db[tab]||[];}
+  }
+  try{
+    const r=await fetch(API+'?action=read&tab=documents');const j=await r.json();
+    if(j.status==='ok'&&j.data&&j.data.length>1){
+      j.data.slice(1).filter(r=>r[0]).forEach(r=>{if(!db.documents[r[0]])db.documents[r[0]]={};db.documents[r[0]][r[1]]=(r[2]==='true');});
+    }
+  }catch(e){}
+  saveCache();setSS('ok');renderAll();
+}
+
+async function wt(tab){
+  let data=[];
+  if(tab==='universities'){const k=['id','name','country','program','intake','tier','deadline','status','fees','ielts','gre','cgpa','url','portal','schlink','notes'];data=[k,...db.universities.map(u=>k.map(x=>u[x]||''))];}
+  else if(tab==='scholarships'){const k=['id','name','country','coverage','amount','deadline','status','eligibility','url','notes'];data=[k,...db.scholarships.map(s=>k.map(x=>s[x]||''))];}
+  else if(tab==='tasks'){const k=['id','task','cat','due','priority','status','notes'];data=[k,...db.tasks.map(t=>k.map(x=>t[x]||''))];}
+  else if(tab==='professors'){const k=['id','name','uni','dept','email','area','status','date','url','notes'];data=[k,...db.professors.map(p=>k.map(x=>p[x]||''))];}
+  else if(tab==='profile'){data=[['key','value'],...Object.entries(db.profile)];}
+  else if(tab==='documents'){data=[['uni_id','doc','done']];Object.entries(db.documents).forEach(([uid,docs])=>Object.entries(docs).forEach(([d,done])=>data.push([uid,d,String(done)])));}
+  try{await fetch(API,{method:'POST',body:JSON.stringify({action:'write',tab,data})});}catch(e){}
+  saveCache();
+}
+
+async function syncAll(){await syncFromSheet();toast('Synced from Google Sheets');}
+
+function setSS(s){
+  const dot=document.getElementById('sync-dot'),lbl=document.getElementById('sync-label');
+  dot.className='sync-dot'+(s==='ok'?' ok':s==='syncing'?' syncing':'');
+  lbl.textContent=s==='syncing'?'Syncing...':s==='ok'?'Synced '+new Date().toLocaleTimeString():'Not synced';
+}
+
+// ---- NAV ----
+function nav(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const pg=document.getElementById('page-'+page);if(pg)pg.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{if(n.textContent.toLowerCase().includes(page.replace('-',' ')))n.classList.add('active');});
+  if(page==='dashboard')renderDashboard();
+  else if(page==='universities')renderUnis();
+  else if(page==='scholarships'){renderSchs();renderCal();}
+  else if(page==='professors')renderProfs();
+  else if(page==='documents')renderDocSelects();
+  else if(page==='tasks')renderTasks();
+  else if(page==='profile')renderProfile();
+  else if(page==='templates')renderTemplates();
+}
+
+function renderAll(){renderDashboard();renderUnis();renderSchs();renderTasks();renderProfs();renderDocSelects();renderProfile();renderTemplates();}
+
+// ---- DASHBOARD ----
+function renderDashboard(){
+  const unis=db.universities||[],tasks=db.tasks||[],schs=db.scholarships||[],profs=db.professors||[];
+  const stats=[
+    {label:'Universities tracked',val:unis.length,sub:`${unis.filter(u=>u.status==='Applied').length} applied`,color:STAT_COLORS[0]},
+    {label:'Scholarships tracked',val:schs.length,sub:`${schs.filter(s=>s.status==='Awarded').length} awarded`,color:STAT_COLORS[1]},
+    {label:'Pending tasks',val:tasks.filter(t=>t.status!=='Done').length,sub:`${tasks.filter(t=>t.priority==='Urgent'&&t.status!=='Done').length} urgent`,color:STAT_COLORS[2]},
+    {label:'Professors',val:profs.length,sub:`${profs.filter(p=>p.status==='Replied, interested').length} replied interested`,color:STAT_COLORS[3]},
+    {label:'Acceptances',val:unis.filter(u=>u.status==='Accepted').length,sub:`out of ${unis.length} total`,color:STAT_COLORS[4]},
+  ];
+  document.getElementById('dash-stats').innerHTML=stats.map(s=>`
+    <div class="stat-card">
+      <div class="stat-accent" style="background:${s.color}"></div>
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-val" style="color:${s.color}">${s.val}</div>
+      <div class="stat-sub">${s.sub}</div>
+    </div>`).join('');
+  renderTimeline();
+  const now=new Date();
+  const upcoming=[...unis].filter(u=>u.deadline).sort((a,b)=>new Date(a.deadline)-new Date(b.deadline)).slice(0,8);
+  document.getElementById('dash-deadlines').innerHTML=upcoming.length?upcoming.map(u=>{
+    const days=Math.ceil((new Date(u.deadline)-now)/864e5);
+    const cls=days<0?'warn-red':days<=30?'warn-amber':'';
+    const tc=TIER_COLORS[u.tier]||{bg:'#f3f3f1',text:'#555'};
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f5f5f3">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="width:3px;height:32px;border-radius:3px;background:${tc.bar||'#999'};flex-shrink:0;display:inline-block"></span>
+        <div><div style="font-size:13px;font-weight:600">${u.name}</div><div style="font-size:11px;color:#aaa">${u.country}, ${u.intake}</div></div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:12px;color:#555">${new Date(u.deadline).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'})}</div>
+        <div class="${cls}" style="font-size:11px">${days<0?Math.abs(days)+'d overdue':days===0?'Today':days+'d left'}</div>
+      </div>
+    </div>`;
+  }).join(''):'<div class="empty">No deadlines set yet</div>';
+  const urgentTasks=tasks.filter(t=>t.status!=='Done').slice(0,6);
+  document.getElementById('dash-tasks').innerHTML=urgentTasks.length?urgentTasks.map(t=>`
+    <div style="display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid #f5f5f3">
+      <input type="checkbox" ${t.status==='Done'?'checked':''} onchange="toggleTask('${t.id}',this.checked)" style="margin-top:2px;cursor:pointer;accent-color:#111;flex-shrink:0">
+      <div>
+        <div style="font-size:13px;font-weight:500;${t.status==='Done'?'text-decoration:line-through;color:#ccc':''}">${t.task}</div>
+        <div style="font-size:11px;color:#bbb;margin-top:1px">${t.cat}${t.due?' — '+new Date(t.due).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''}</div>
+      </div>
+    </div>`).join(''):'<div class="empty">No pending tasks</div>';
+  document.getElementById('ielts-banner').style.display=(db.profile.ielts||'').toLowerCase().includes('pending')?'flex':'none';
+}
+
+// ---- TIMELINE ----
+function renderTimeline(){
+  const now=new Date();
+  const months=[];
+  for(let i=0;i<7;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,1);months.push({year:d.getFullYear(),month:d.getMonth(),label:d.toLocaleDateString('en-GB',{month:'short',year:'2-digit'})});}
+  const startDate=new Date(months[0].year,months[0].month,1);
+  const endDate=new Date(months[months.length-1].year,months[months.length-1].month+1,0);
+  const totalDays=(endDate-startDate)/864e5;
+  const unis=(db.universities||[]).filter(u=>u.deadline).sort((a,b)=>new Date(a.deadline)-new Date(b.deadline));
+  const ROW_H=32,PAD_T=28,canvasH=PAD_T+unis.length*ROW_H+16;
+  let html=`<div class="tl-canvas" style="height:${canvasH}px">`;
+  months.forEach(m=>{
+    const pct=(new Date(m.year,m.month,1)-startDate)/864e5/totalDays*100;
+    html+=`<div class="tl-month-label" style="left:${pct}%">${m.label}</div>`;
+    html+=`<div class="tl-gridline" style="left:${pct}%"></div>`;
+  });
+  const todayPct=(now-startDate)/864e5/totalDays*100;
+  if(todayPct>=0&&todayPct<=100){
+    html+=`<div class="tl-today-line" style="left:${todayPct}%"></div>`;
+    html+=`<div class="tl-today-label" style="left:${todayPct}%">Today</div>`;
+  }
+  unis.forEach((u,i)=>{
+    const dl=new Date(u.deadline);
+    const pct=(dl-startDate)/864e5/totalDays*100;
+    if(pct<0||pct>102)return;
+    const tc=TIER_COLORS[u.tier]||{bar:'#666',bg:'#f0f0ed',text:'#555'};
+    const barW=Math.max(Math.min(pct,14),8);
+    const left=Math.max(0,Math.min(pct-barW,95));
+    const top=PAD_T+i*ROW_H+4;
+    html+=`<div class="tl-bar" style="left:${left}%;width:${barW}%;top:${top}px;background:${tc.bg};color:${tc.text};border:1px solid ${tc.bar}30" title="${u.name} — ${u.program} — Deadline: ${u.deadline}">
+      ${u.name.split(' ').slice(-2).join(' ')}
+    </div>`;
+    html+=`<div class="tl-dot" style="left:${pct}%;top:${top+7}px;background:${tc.bar}" title="${u.deadline}"></div>`;
+  });
+  html+=`</div>`;
+  const legend=`<div class="tl-legend">
+    ${Object.entries(TIER_COLORS).map(([tier,c])=>`<div class="tl-legend-item"><div class="tl-legend-dot" style="background:${c.bar}"></div>${tier}</div>`).join('')}
+    <div class="tl-legend-item"><div class="tl-legend-dot" style="background:#e53935"></div>Today</div>
+  </div>`;
+  document.getElementById('tl-container').innerHTML=html+legend;
+}
+
+// ---- UNIVERSITIES ----
+function renderUnis(){
+  const q=(document.getElementById('uni-search')?.value||'').toLowerCase();
+  const fc=document.getElementById('uni-country')?.value||'';
+  const fs=document.getElementById('uni-status')?.value||'';
+  const fi=document.getElementById('uni-intake')?.value||'';
+  const sort=document.getElementById('uni-sort')?.value||'deadline';
+  let list=[...(db.universities||[])];
+  if(q)list=list.filter(u=>(u.name+u.program+u.country).toLowerCase().includes(q));
+  if(fc)list=list.filter(u=>u.country===fc);
+  if(fs)list=list.filter(u=>u.status===fs);
+  if(fi)list=list.filter(u=>u.intake===fi);
+  const tO={Safe:0,Match:1,Reach:2};
+  if(sort==='deadline')list.sort((a,b)=>!a.deadline?1:!b.deadline?-1:new Date(a.deadline)-new Date(b.deadline));
+  else if(sort==='country')list.sort((a,b)=>a.country.localeCompare(b.country));
+  else if(sort==='status')list.sort((a,b)=>a.status.localeCompare(b.status));
+  else if(sort==='tier')list.sort((a,b)=>(tO[a.tier]||1)-(tO[b.tier]||1));
+  const countries=[...new Set((db.universities||[]).map(u=>u.country))].filter(Boolean).sort();
+  const cs=document.getElementById('uni-country');
+  if(cs){const cv=cs.value;cs.innerHTML='<option value="">All countries</option>'+countries.map(c=>`<option${c===cv?' selected':''}>${c}</option>`).join('');}
+  const tbody=document.getElementById('uni-tbody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="10"><div class="empty">No universities match your filters</div></td></tr>`;return;}
+  const now=new Date();
+  tbody.innerHTML=list.map(u=>{
+    const docs=db.documents[u.id]||{};
+    const done=Object.values(docs).filter(Boolean).length;
+    const pct=Math.round(done/DOCS.length*100);
+    const days=u.deadline?Math.ceil((new Date(u.deadline)-now)/864e5):null;
+    const dlCls=days!==null&&days<0?'warn-red':days!==null&&days<=30?'warn-amber':'';
+    const tc=TIER_COLORS[u.tier]||{bg:'#f3f3f1',text:'#555',bar:'#999'};
+    return `<tr>
+      <td style="font-weight:600"><a href="${u.url||'#'}" target="_blank" style="color:#111">${u.name}</a></td>
+      <td style="font-size:12px;color:#777;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.program}</td>
+      <td style="font-size:12px">${u.country}</td>
+      <td><span class="badge" style="background:${tc.bg};color:${tc.text}">${u.tier||'?'}</span></td>
+      <td><span class="badge ${sBadge(u.status)}">${u.status}</span></td>
+      <td><span class="${dlCls}" style="font-size:12px">${u.deadline?new Date(u.deadline).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'}):'—'}</span></td>
+      <td style="font-size:12px">${u.ielts||'—'}</td>
+      <td style="font-size:12px">${u.fees||'—'}</td>
+      <td>
+        <div style="font-size:11px;color:#aaa;margin-bottom:3px">${done}/${DOCS.length}</div>
+        <div class="progress-wrap" style="width:64px"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </td>
+      <td style="white-space:nowrap">
+        <button class="act" onclick="openUniModal('${u.id}')">Edit</button>
+        <button class="act" onclick="delUni('${u.id}')">Del</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function sBadge(s){return({'Researching':'b-gray','Preparing docs':'b-blue','Applied':'b-purple','Interview':'b-amber','Decision pending':'b-amber','Accepted':'b-green','Rejected':'b-red'})[s]||'b-gray';}
+
+function openUniModal(id){
+  const u=id?db.universities.find(x=>x.id===id):null;editId.uni=id||null;
+  document.getElementById('uni-modal-title').textContent=u?'Edit university':'Add university';
+  ['name','country','program','intake','tier','deadline','status','fees','ielts','gre','cgpa','url','portal','schlink','notes'].forEach(f=>{const el=document.getElementById('u-'+f);if(el)el.value=u?u[f]||'':'';});
+  openModal('uni-modal');
+}
+
+async function saveUni(){
+  const name=v('u-name'),prog=v('u-prog');
+  if(!name||!prog){toast('University name and program are required');return;}
+  const entry={id:editId.uni||uid(),name,country:v('u-country'),program:prog,intake:v('u-intake'),tier:v('u-tier'),deadline:v('u-deadline'),status:v('u-status'),fees:v('u-fees'),ielts:v('u-ielts'),gre:v('u-gre'),cgpa:v('u-cgpa'),url:v('u-url'),portal:v('u-portal'),schlink:v('u-schlink'),notes:v('u-notes')};
+  if(editId.uni)db.universities=db.universities.map(u=>u.id===editId.uni?entry:u);else db.universities.push(entry);
+  await wt('universities');closeModal('uni-modal');renderUnis();renderDashboard();toast('Saved');
+}
+async function delUni(id){if(!confirm('Delete this university?'))return;db.universities=db.universities.filter(u=>u.id!==id);await wt('universities');renderUnis();renderDashboard();toast('Deleted');}
+
+// ---- SCHOLARSHIPS ----
+function schTab(tab,el){
+  document.querySelectorAll('#page-scholarships .tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
+  document.getElementById('sch-table-view').style.display=tab==='table'?'block':'none';
+  document.getElementById('sch-calendar-view').style.display=tab==='calendar'?'block':'none';
+  if(tab==='calendar')renderCal();
+}
+
+function renderSchs(){
+  const q=(document.getElementById('sch-search')?.value||'').toLowerCase();
+  const fs=document.getElementById('sch-status')?.value||'';
+  let list=[...(db.scholarships||[])];
+  if(q)list=list.filter(s=>(s.name+s.country).toLowerCase().includes(q));
+  if(fs)list=list.filter(s=>s.status===fs);
+  const now=new Date();
+  const tbody=document.getElementById('sch-tbody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="8"><div class="empty">No scholarships found</div></td></tr>`;return;}
+  tbody.innerHTML=list.map(s=>{
+    const days=s.deadline?Math.ceil((new Date(s.deadline)-now)/864e5):null;
+    const dlCls=days!==null&&days<0?'warn-red':days!==null&&days<=30?'warn-amber':'';
+    return `<tr>
+      <td style="font-weight:600"><a href="${s.url||'#'}" target="_blank" style="color:#111">${s.name}</a></td>
+      <td style="font-size:12px">${s.country}</td>
+      <td style="font-size:12px">${s.coverage}</td>
+      <td style="font-size:12px">${s.amount}</td>
+      <td><span class="${dlCls}" style="font-size:12px">${s.deadline?new Date(s.deadline).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'}):'—'}</span></td>
+      <td><span class="badge ${s.eligibility==='Eligible'?'b-green':s.eligibility==='Likely eligible'?'b-teal':'b-amber'}">${s.eligibility||'—'}</span></td>
+      <td><span class="badge ${sschBadge(s.status)}">${s.status}</span></td>
+      <td style="white-space:nowrap"><button class="act" onclick="openSchModal('${s.id}')">Edit</button><button class="act" onclick="delSch('${s.id}')">Del</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function sschBadge(s){return({'Not started':'b-gray','Preparing':'b-blue','Applied':'b-purple','Result pending':'b-amber','Awarded':'b-green','Rejected':'b-red'})[s]||'b-gray';}
+
+function openSchModal(id){
+  const s=id?db.scholarships.find(x=>x.id===id):null;editId.sch=id||null;
+  document.getElementById('sch-modal-title').textContent=s?'Edit scholarship':'Add scholarship';
+  ['name','country','coverage','amount','deadline','status','eligibility','url','notes'].forEach(f=>{const el=document.getElementById('s-'+f);if(el)el.value=s?s[f]||'':'';});
+  if(s)document.getElementById('s-elig').value=s.eligibility||'Eligible';
+  openModal('sch-modal');
+}
+async function saveSch(){
+  const name=v('s-name');if(!name){toast('Name required');return;}
+  const entry={id:editId.sch||uid(),name,country:v('s-country'),coverage:v('s-coverage'),amount:v('s-amount'),deadline:v('s-deadline'),status:v('s-status'),eligibility:v('s-elig'),url:v('s-url'),notes:v('s-notes')};
+  if(editId.sch)db.scholarships=db.scholarships.map(s=>s.id===editId.sch?entry:s);else db.scholarships.push(entry);
+  await wt('scholarships');closeModal('sch-modal');renderSchs();toast('Saved');
+}
+async function delSch(id){if(!confirm('Delete?'))return;db.scholarships=db.scholarships.filter(s=>s.id!==id);await wt('scholarships');renderSchs();toast('Deleted');}
+
+// ---- CALENDAR ----
+function calMove(dir){calMonth+=dir;if(calMonth>11){calMonth=0;calYear++;}else if(calMonth<0){calMonth=11;calYear--;}renderCal();}
+function renderCal(){
+  const title=new Date(calYear,calMonth,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  const el=document.getElementById('cal-title');if(el)el.textContent=title;
+  const grid=document.getElementById('cal-grid');if(!grid)return;
+  const hdEl=document.getElementById('cal-days-head');
+  if(hdEl)hdEl.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cal-day-head">${d}</div>`).join('');
+  const events={};
+  (db.scholarships||[]).filter(s=>s.deadline).forEach(s=>{const d=new Date(s.deadline);if(d.getFullYear()===calYear&&d.getMonth()===calMonth){const k=d.getDate();if(!events[k])events[k]=[];events[k].push({label:s.name.split(' ').slice(0,3).join(' '),bg:'#0d1e35',color:'#5b9bd5'});}});
+  (db.universities||[]).filter(u=>u.deadline).forEach(u=>{const d=new Date(u.deadline);if(d.getFullYear()===calYear&&d.getMonth()===calMonth){const k=d.getDate();if(!events[k])events[k]=[];events[k].push({label:u.name.split(' ').slice(-2).join(' '),bg:'#0d2b1a',color:'#4caf6e'});}});
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const today=new Date();
+  let html='';
+  for(let i=0;i<firstDay;i++)html+=`<div class="cal-cell other-month"></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const isToday=today.getFullYear()===calYear&&today.getMonth()===calMonth&&today.getDate()===d;
+    const evs=events[d]||[];
+    html+=`<div class="cal-cell${isToday?' today':''}">
+      <div class="cal-num${!isToday?'':''}">${d}</div>
+      ${evs.slice(0,3).map(e=>`<div class="cal-event" style="background:${e.bg};color:${e.color}">${e.label}</div>`).join('')}
+      ${evs.length>3?`<div style="font-size:9px;color:#aaa">+${evs.length-3} more</div>`:''}
+    </div>`;
+  }
+  grid.innerHTML=html;
+}
+
+// ---- PROFESSORS ----
+function renderProfs(){
+  const q=(document.getElementById('prof-search')?.value||'').toLowerCase();
+  const fs=document.getElementById('prof-status')?.value||'';
+  let list=[...(db.professors||[])];
+  if(q)list=list.filter(p=>(p.name+p.uni+p.area).toLowerCase().includes(q));
+  if(fs)list=list.filter(p=>p.status===fs);
+  const now=new Date();
+  const followUp=list.filter(p=>p.status==='Email sent'&&p.date&&Math.ceil((now-new Date(p.date))/864e5)>=14);
+  const banner=document.getElementById('prof-followup-banner');
+  banner.style.display=followUp.length?'flex':'none';
+  if(followUp.length)banner.textContent=`Follow-up needed for ${followUp.length} professor${followUp.length>1?'s':''}: ${followUp.map(p=>p.name).join(', ')}. More than 14 days have passed since your last email.`;
+  const div=document.getElementById('prof-list');
+  if(!list.length){div.innerHTML='<div class="empty">No professors added yet. Add professors you want to cold-email before applying.</div>';return;}
+  div.innerHTML=list.map(p=>{
+    const days=p.date?Math.ceil((now-new Date(p.date))/864e5):null;
+    const needsFollowUp=p.status==='Email sent'&&days!==null&&days>=14;
+    const sc={'Not contacted':'b-gray','Email sent':'b-blue','Replied, interested':'b-green','Replied, not available':'b-red','No reply':'b-amber','Meeting scheduled':'b-teal'};
+    return `<div class="prof-card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.625rem">
+        <div>
+          <div style="font-size:15px;font-weight:600;color:#111">${p.name}</div>
+          <div style="font-size:12px;color:#aaa;margin-top:1px">${p.uni}${p.dept?' — '+p.dept:''}</div>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+          ${needsFollowUp?'<span class="badge b-amber">Follow up</span>':''}
+          <span class="badge ${sc[p.status]||'b-gray'}">${p.status}</span>
+          <button class="act" onclick="openProfModal('${p.id}')">Edit</button>
+          <button class="act" onclick="delProf('${p.id}')">Del</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px;font-size:12px;color:#aaa;flex-wrap:wrap;padding-bottom:.625rem;border-bottom:1px solid #f5f5f3">
+        ${p.email?`<span>Email: <a href="mailto:${p.email}" style="color:#0d47a1">${p.email}</a></span>`:''}
+        ${p.area?`<span>Area: ${p.area}</span>`:''}
+        ${p.date?`<span>Contacted: ${new Date(p.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}${days!==null?' ('+days+'d ago)':''}</span>`:''}
+        ${p.url?`<span><a href="${p.url}" target="_blank" style="color:#0d47a1">View profile</a></span>`:''}
+      </div>
+      ${p.notes?`<div style="font-size:12px;color:#777;margin-top:.5rem">${p.notes}</div>`:''}
+      <div style="margin-top:.75rem"><button class="btn btn-sm" onclick="showDraft('${p.id}')">Generate email draft</button></div>
+    </div>`;
+  }).join('');
+}
+
+function openProfModal(id){
+  const p=id?db.professors.find(x=>x.id===id):null;editId.prof=id||null;
+  document.getElementById('prof-modal-title').textContent=p?'Edit professor':'Add professor';
+  ['name','uni','dept','email','area','status','date','url','notes'].forEach(f=>{const el=document.getElementById('p-'+f);if(el)el.value=p?p[f]||'':'';});
+  openModal('prof-modal');
+}
+async function saveProfEntry(){
+  const name=v('p-name'),uni=v('p-uni');if(!name||!uni){toast('Name and university required');return;}
+  const entry={id:editId.prof||uid(),name,uni,dept:v('p-dept'),email:v('p-email'),area:v('p-area'),status:v('p-status'),date:v('p-date'),url:v('p-url'),notes:v('p-notes')};
+  if(editId.prof)db.professors=db.professors.map(p=>p.id===editId.prof?entry:p);else db.professors.push(entry);
+  await wt('professors');closeModal('prof-modal');renderProfs();toast('Saved');
+}
+async function delProf(id){if(!confirm('Delete?'))return;db.professors=db.professors.filter(p=>p.id!==id);await wt('professors');renderProfs();toast('Deleted');}
+
+function showDraft(id){
+  const p=db.professors.find(x=>x.id===id);if(!p)return;
+  const pr=db.profile;
+  document.getElementById('draft-content').textContent=`Subject: Prospective MS Student, Interest in Your Research on ${p.area||'[Research Area]'}\n\nDear ${p.name||'Professor'},\n\nI am writing to express my interest in your research on ${p.area||'[research area]'} at ${p.uni}. I am a recent B.Sc. Electrical Engineering graduate from Namal University Mianwali, Pakistan (2025), applying for MS programs for Winter 2026 and Fall 2027 intake.\n\nMy background is in ${pr.spec||'chip design, FPGA, RISC-V, design verification, and embedded systems'}. I have ${pr.exp||'one year of industry experience in FPGA and design verification'}, and during my undergraduate studies I published a paper at IEEE FOSSSC, which reflects my interest in applied hardware research.\n\nI recently read [please add one specific paper or project title from the professor's work]. I would welcome the opportunity to contribute to your lab as a graduate student.\n\nCould you please let me know if you are currently accepting MS students for the upcoming intake, and whether there is any funded position available in your group? I have attached my CV for your reference.\n\nThank you for your time.\n\nRegards,\n${pr.name||'Syed Uzair Ghous Ali'}\nB.Sc. Electrical Engineering, Namal University Mianwali\nCGPA: ${pr.cgpa||'3.03 / 4.0'}, IEEE FOSSSC Publication, ${pr.exp||'1 year FPGA and Design Verification'}\nEmail: uzairghous.ali@gmail.com`;
+  openModal('draft-modal');
+}
+
+function generateDraftFromModal(){
+  const name=v('p-name'),uni=v('p-uni');if(!name||!uni){toast('Add at least a name and university first');return;}
+  const tmp={id:'tmp',name,uni,area:v('p-area'),dept:v('p-dept'),email:v('p-email'),status:v('p-status'),date:v('p-date'),url:v('p-url'),notes:v('p-notes')};
+  db.professors.unshift(tmp);showDraft('tmp');db.professors.shift();
+}
+function copyDraft(){navigator.clipboard.writeText(document.getElementById('draft-content').textContent).then(()=>toast('Copied to clipboard'));}
+
+// ---- DOCUMENTS ----
+function renderDocSelects(){
+  const unis=db.universities||[];
+  const opts='<option value="">Select a university...</option>'+unis.map(u=>`<option value="${u.id}">${u.name} — ${u.program.substring(0,40)}</option>`).join('');
+  const s1=document.getElementById('doc-uni-select');if(s1)s1.innerHTML=opts;
+  const s2=document.getElementById('sop-uni-select');if(s2)s2.innerHTML=opts;
+  renderDocChecklist();
+}
+function docTab(tab,el){
+  document.querySelectorAll('#page-documents .tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
+  document.getElementById('doc-checklist-view').style.display=tab==='checklist'?'block':'none';
+  document.getElementById('doc-sop-view').style.display=tab==='sop'?'block':'none';
+}
+async function renderDocChecklist(){
+  const uid2=document.getElementById('doc-uni-select')?.value;
+  const body=document.getElementById('doc-checklist-body');
+  if(!uid2){body.innerHTML='<div class="info-box">Select a university above to see its document checklist.</div>';return;}
+  const uni=db.universities.find(u=>u.id===uid2);
+  const docs=db.documents[uid2]||{};
+  const done=DOCS.filter(d=>docs[d]).length;
+  const pct=Math.round(done/DOCS.length*100);
+  body.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">
+      <div style="font-size:14px;font-weight:600">${uni?.name}</div>
+      <div style="font-size:12px;color:#aaa">${done} of ${DOCS.length} complete (${pct}%)</div>
+    </div>
+    <div class="progress-wrap" style="margin-bottom:1.125rem;height:6px"><div class="progress-fill" style="width:${pct}%;height:6px"></div></div>
+    ${DOCS.map(d=>`<div class="check-item ${docs[d]?'done':''}" onclick="toggleDoc('${uid2}','${d}',this)">
+      <input type="checkbox" ${docs[d]?'checked':''} onclick="event.stopPropagation();toggleDoc('${uid2}','${d}',this.parentElement)" style="accent-color:#111">
+      <span>${d}</span>
+    </div>`).join('')}`;
+}
+async function toggleDoc(uniId,doc,el){
+  if(!db.documents[uniId])db.documents[uniId]={};
+  db.documents[uniId][doc]=!db.documents[uniId][doc];
+  el.classList.toggle('done',db.documents[uniId][doc]);
+  el.querySelector('input').checked=db.documents[uniId][doc];
+  await wt('documents');renderDocChecklist();
+}
+function renderSopView(){
+  const uid2=document.getElementById('sop-uni-select')?.value;
+  const body=document.getElementById('sop-body');
+  if(!uid2){body.innerHTML='<div class="info-box">Select a university above to manage SOP versions.</div>';return;}
+  const uni=db.universities.find(u=>u.id===uid2);
+  const versions=db.sop_versions[uid2]||[];
+  body.innerHTML=`<div style="font-size:14px;font-weight:600;margin-bottom:.875rem">${uni?.name}</div>`+
+    (versions.length?versions.map((ver,i)=>`<div class="card-panel" style="margin-bottom:8px"><div class="card-panel-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+        <span class="badge b-dark">Version ${i+1}</span>
+        <span style="font-size:11px;color:#bbb">${ver.date}</span>
+        <button class="act" onclick="delSopVersion('${uid2}',${i})">Remove</button>
+      </div>
+      <div style="font-size:13px;color:#555">${ver.notes}</div>
+    </div></div>`).join(''):'<div class="info-box">No SOP versions added yet.</div>');
+}
+async function addSopVersion(){
+  const uid2=document.getElementById('sop-uni-select')?.value;if(!uid2){toast('Select a university first');return;}
+  const notes=prompt('Brief note about this SOP version:');if(!notes)return;
+  if(!db.sop_versions[uid2])db.sop_versions[uid2]=[];
+  db.sop_versions[uid2].push({notes,date:new Date().toLocaleDateString('en-GB')});
+  renderSopView();toast('Version added');
+}
+function delSopVersion(uid2,i){db.sop_versions[uid2].splice(i,1);renderSopView();}
+
+// ---- TASKS ----
+function renderTasks(){
+  const fp=document.getElementById('task-priority')?.value||'';
+  const fc=document.getElementById('task-cat')?.value||'';
+  const fs=document.getElementById('task-status')?.value||'';
+  let list=[...(db.tasks||[])];
+  if(fp)list=list.filter(t=>t.priority===fp);
+  if(fc)list=list.filter(t=>t.cat===fc);
+  if(fs)list=list.filter(t=>t.status===fs);
+  list.sort((a,b)=>({Urgent:0,Normal:1,Someday:2}[a.priority]||1)-({Urgent:0,Normal:1,Someday:2}[b.priority]||1));
+  const now=new Date();
+  document.getElementById('task-tbody').innerHTML=list.length?list.map(t=>{
+    const days=t.due?Math.ceil((new Date(t.due)-now)/864e5):null;
+    const dlCls=days!==null&&days<0?'warn-red':days!==null&&days<=7?'warn-amber':'';
+    return `<tr style="${t.status==='Done'?'opacity:.4':''}">
+      <td><input type="checkbox" ${t.status==='Done'?'checked':''} onchange="toggleTask('${t.id}',this.checked)" style="cursor:pointer;accent-color:#111"></td>
+      <td>
+        <div style="font-weight:600;${t.status==='Done'?'text-decoration:line-through':''}">${t.task}</div>
+        ${t.notes?`<div style="font-size:11px;color:#bbb;margin-top:2px">${t.notes}</div>`:''}
+      </td>
+      <td style="font-size:12px;color:#aaa">${t.cat}</td>
+      <td><span class="${dlCls}" style="font-size:12px">${t.due?new Date(t.due).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'}):'—'}</span></td>
+      <td><span class="badge ${t.priority==='Urgent'?'b-red':t.priority==='Normal'?'b-blue':'b-gray'}">${t.priority}</span></td>
+      <td style="white-space:nowrap">
+        <button class="act" onclick="openTaskModal('${t.id}')">Edit</button>
+        <button class="act" onclick="delTask('${t.id}')">Del</button>
+      </td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="6"><div class="empty">No tasks match your filters</div></td></tr>`;
+}
+function openTaskModal(id){
+  const t=id?db.tasks.find(x=>x.id===id):null;editId.task=id||null;
+  ['task','cat','due','priority','status','notes'].forEach(f=>{const el=document.getElementById('t-'+f);if(el)el.value=t?t[f]||'':'';});
+  openModal('task-modal');
+}
+async function saveTask(){
+  const task=v('t-task');if(!task){toast('Task is required');return;}
+  const entry={id:editId.task||uid(),task,cat:v('t-cat'),due:v('t-due'),priority:v('t-priority'),status:v('t-status'),notes:v('t-notes')};
+  if(editId.task)db.tasks=db.tasks.map(t=>t.id===editId.task?entry:t);else db.tasks.push(entry);
+  await wt('tasks');closeModal('task-modal');renderTasks();renderDashboard();toast('Saved');
+}
+async function toggleTask(id,done){
+  db.tasks=db.tasks.map(t=>t.id===id?{...t,status:done?'Done':'Pending'}:t);
+  await wt('tasks');renderTasks();renderDashboard();
+}
+async function delTask(id){if(!confirm('Delete task?'))return;db.tasks=db.tasks.filter(t=>t.id!==id);await wt('tasks');renderTasks();toast('Deleted');}
+
+// ---- PROFILE ----
+function renderProfile(){
+  const p=db.profile;
+  document.getElementById('profile-view').innerHTML=`
+    <div class="profile-grid">
+      <div class="profile-item"><label>Name</label><div class="val">${p.name||'—'}</div></div>
+      <div class="profile-item"><label>CGPA</label><div class="val">${p.cgpa||'—'}</div></div>
+      <div class="profile-item" style="grid-column:span 2"><label>Degree</label><div class="val">${p.degree||'—'}</div></div>
+      <div class="profile-item" style="grid-column:span 2"><label>Specialization</label><div class="val">${p.spec||'—'}</div></div>
+      <div class="profile-item"><label>Industry experience</label><div class="val">${p.exp||'—'}</div></div>
+      <div class="profile-item"><label>Publication</label><div class="val">${p.pub||'—'}</div></div>
+      <div class="profile-item"><label>IELTS status</label><div class="val">${p.ielts||'—'}</div></div>
+      <div class="profile-item"><label>English proficiency letter</label><div class="val">${p.moi||'—'}</div></div>
+      <div class="profile-item"><label>GRE</label><div class="val">${p.gre||'—'}</div></div>
+      <div class="profile-item"><label>APS certificate</label><div class="val">${p.aps||'—'}</div></div>
+      <div class="profile-item" style="grid-column:span 2"><label>Target countries</label><div class="val">${p.countries||'—'}</div></div>
+    </div>`;
+}
+function openProfileModal(){
+  const p=db.profile;
+  ['name','cgpa','degree','spec','exp','pub','countries'].forEach(f=>{const el=document.getElementById('pr-'+f);if(el)el.value=p[f]||'';});
+  ['ielts','moi','gre','aps'].forEach(f=>{const el=document.getElementById('pr-'+f);if(el&&p[f])el.value=p[f];});
+  openModal('profile-modal');
+}
+async function saveProfile(){
+  db.profile={name:v('pr-name'),cgpa:v('pr-cgpa'),degree:v('pr-degree'),spec:v('pr-spec'),exp:v('pr-exp'),pub:v('pr-pub'),ielts:v('pr-ielts'),moi:v('pr-moi'),gre:v('pr-gre'),aps:v('pr-aps'),countries:v('pr-countries')};
+  await wt('profile');closeModal('profile-modal');renderProfile();renderDashboard();toast('Profile saved');
+}
+
+// ---- TEMPLATES ----
+function renderTemplates(){
+  document.getElementById('tpl-list').innerHTML=TEMPLATES.map(t=>`
+    <div class="tpl-card ${activeTpl===t.id?'active':''}" onclick="selectTemplate('${t.id}')">
+      <div class="tpl-title">${t.title}</div>
+      <div class="tpl-desc">${t.desc}</div>
+    </div>`).join('');
+  if(activeTpl)renderTemplateFields(activeTpl);
+}
+function selectTemplate(id){activeTpl=id;renderTemplates();}
+function renderTemplateFields(id){
+  const tpl=TEMPLATES.find(t=>t.id===id);if(!tpl)return;
+  document.getElementById('tpl-fields').innerHTML=`<div style="font-size:15px;font-weight:600;margin-bottom:.875rem;color:#111">${tpl.title}</div>`+
+    tpl.fields.map(f=>`<div class="field"><label>${f.label}</label><input type="text" id="tplf-${f.id}" placeholder="${f.label}" oninput="previewTemplate('${id}')"></div>`).join('')+
+    `<button class="btn btn-dark" style="margin-top:.25rem" onclick="previewTemplate('${id}')">Generate email</button>`;
+  document.getElementById('tpl-output').style.display='none';
+  document.getElementById('tpl-copy-btn').style.display='none';
+}
+function previewTemplate(id){
+  const tpl=TEMPLATES.find(t=>t.id===id);if(!tpl)return;
+  const fv={};tpl.fields.forEach(f=>{const el=document.getElementById('tplf-'+f.id);if(el)fv[f.id]=el.value.trim();});
+  const out=document.getElementById('tpl-output');
+  out.textContent=tpl.gen(fv);out.style.display='block';
+  document.getElementById('tpl-copy-btn').style.display='block';
+}
+function copyTemplate(){navigator.clipboard.writeText(document.getElementById('tpl-output').textContent).then(()=>toast('Copied to clipboard'));}
+
+// ---- EXPORT ----
+function exportExcel(){
+  const wb=XLSX.utils.book_new();
+  const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),name);
+  add('Universities',(db.universities||[]).map(u=>({'University':u.name,'Country':u.country,'Program':u.program,'Intake':u.intake,'Tier':u.tier,'Deadline':u.deadline,'Status':u.status,'Fees':u.fees,'IELTS':u.ielts,'GRE':u.gre,'URL':u.url,'Notes':u.notes})));
+  add('Scholarships',(db.scholarships||[]).map(s=>({'Name':s.name,'Country':s.country,'Coverage':s.coverage,'Amount':s.amount,'Deadline':s.deadline,'Status':s.status,'Eligibility':s.eligibility,'URL':s.url,'Notes':s.notes})));
+  add('Tasks',(db.tasks||[]).map(t=>({'Task':t.task,'Category':t.cat,'Due':t.due,'Priority':t.priority,'Status':t.status,'Notes':t.notes})));
+  add('Professors',(db.professors||[]).map(p=>({'Name':p.name,'University':p.uni,'Email':p.email,'Area':p.area,'Status':p.status,'Date contacted':p.date,'Notes':p.notes})));
+  XLSX.writeFile(wb,'MS_Applications_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+
+// ---- UTILS ----
+function unlock(){
+  const pw=document.getElementById('lock-input').value;
+  const err=document.getElementById('lock-err');
+  if(pw==='uzairmsIA'){
+    document.getElementById('lock-screen').style.display='none';
+    document.getElementById('main-app').style.display='flex';
+    sessionStorage.setItem('ms_unlocked','1');
+    syncFromSheet();
+  }else{
+    err.textContent='Incorrect password. Try again.';
+    document.getElementById('lock-input').value='';
+    document.getElementById('lock-input').focus();
+    setTimeout(()=>err.textContent='',2500);
+  }
+}
+function v(id){const el=document.getElementById(id);return el?el.value.trim():'';}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');Object.keys(editId).forEach(k=>editId[k]=null);}
+function closeBg(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2500);}
+window.onload=()=>{
+  if(sessionStorage.getItem('ms_unlocked')==='1'){
+    document.getElementById('lock-screen').style.display='none';
+    document.getElementById('main-app').style.display='flex';
+    syncFromSheet();
+  }
+};
+</script>
+</body>
+</html>
